@@ -14,8 +14,8 @@ class ChannelName
     public const APP = 'APP';
     public const AUDIT = 'AUDIT';
     public const CLI = 'CLI';
-    public const DATABASE = 'DATABASE';
     public const CONTROLLER = 'CONTROLLER';
+    public const DATABASE = 'DATABASE';
     public const DEV = 'DEV';
     public const ERROR = 'ERROR';
     public const HEALTH = 'HEALTH';
@@ -36,4 +36,5 @@ class ChannelName
     public const STAGING = 'STAGING';
     public const STORAGE = 'STORAGE';
     public const SYSTEM = 'SYSTEM';
+
 }

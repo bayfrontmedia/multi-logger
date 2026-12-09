@@ -1,18 +1,26 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\MultiLogger;
 
 use Bayfront\MultiLogger\Exceptions\ChannelNotFoundException;
+use Closure;
 use Monolog\Logger;
 
 class Log
 {
 
+    /**
+     * Logger instances, keyed by channel name.
+     *
+     * @var array<string, Logger>
+     */
+    private array $channels = [];
+
     private string $default_channel;
     private string $current_channel;
 
     /**
-     * LoggerFactory constructor.
+     * Log constructor.
      *
      * @param Logger $logger (Automatically set as the default and current channel)
      */
@@ -23,8 +31,6 @@ class Log
         $this->current_channel = $logger->getName();
     }
 
-    private array $channels = []; // Logger instances
-
     /*
      * ############################################################
      * Channels
@@ -34,12 +40,12 @@ class Log
     /**
      * Return array of channel names.
      *
-     * @return array
+     * @return string[]
      */
-
     public function getChannels(): array
     {
-        return array_keys($this->channels);
+        // Numeric string keys are cast to integers by PHP
+        return array_map('strval', array_keys($this->channels));
     }
 
     /**
@@ -47,12 +53,18 @@ class Log
      *
      * @return string
      */
-
     public function getDefaultChannel(): string
     {
         return $this->default_channel;
     }
 
+    /**
+     * Set name of current channel.
+     *
+     * @param string $channel
+     *
+     * @return void
+     */
     private function setCurrentChannel(string $channel): void
     {
         $this->current_channel = $channel;
@@ -63,7 +75,6 @@ class Log
      *
      * @return string
      */
-
     public function getCurrentChannel(): string
     {
         return $this->current_channel;
@@ -78,7 +89,6 @@ class Log
      *
      * @return self
      */
-
     public function addChannel(Logger $logger): self
     {
         $this->channels[$logger->getName()] = $logger;
@@ -92,10 +102,9 @@ class Log
      *
      * @return bool
      */
-
     public function isChannel(string $channel): bool
     {
-        return in_array($channel, $this->getChannels());
+        return isset($this->channels[$channel]);
     }
 
     /**
@@ -107,15 +116,14 @@ class Log
      *
      * @throws ChannelNotFoundException
      */
-
     public function getChannel(string $channel = ''): Logger
     {
 
-        if ($channel == '') {
+        if ($channel === '') {
             $channel = $this->getCurrentChannel();
         }
 
-        if (!$this->isChannel($channel)) {
+        if (!isset($this->channels[$channel])) {
             throw new ChannelNotFoundException('Unable to get channel (' . $channel . '): channel not found');
         }
 
@@ -134,7 +142,6 @@ class Log
      *
      * @throws ChannelNotFoundException
      */
-
     public function channel(string $channel): self
     {
 
@@ -142,7 +149,7 @@ class Log
             throw new ChannelNotFoundException('Unable to use channel (' . $channel . '): channel not found');
         }
 
-        $this->current_channel = $channel;
+        $this->setCurrentChannel($channel);
 
         return $this;
 
@@ -155,27 +162,41 @@ class Log
      */
 
     /**
-     * System is unusable.
+     * Log to the current channel, then reset the current channel to the default channel,
+     * even if the logger throws an exception.
      *
-     * @param string $message
-     * @param array $context
+     * @param Closure(Logger): void $callback
      *
      * @return void
      */
-
-    public function emergency(string $message, array $context = array()): void
+    private function write(Closure $callback): void
     {
 
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
+        $logger = $this->channels[$this->getCurrentChannel()] ?? null;
+
+        if ($logger === null) {
             return;
         }
 
-        $logger->emergency($message, $context);
+        try {
+            $callback($logger);
+        } finally {
+            $this->setCurrentChannel($this->getDefaultChannel());
+        }
 
-        $this->setCurrentChannel($this->getDefaultChannel());
+    }
 
+    /**
+     * System is unusable.
+     *
+     * @param string $message
+     * @param array<mixed> $context
+     *
+     * @return void
+     */
+    public function emergency(string $message, array $context = []): void
+    {
+        $this->write(fn(Logger $logger) => $logger->emergency($message, $context));
     }
 
     /**
@@ -185,24 +206,13 @@ class Log
      * trigger the SMS alerts and wake you up.
      *
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function alert(string $message, array $context = array()): void
+    public function alert(string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->alert($message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        $this->write(fn(Logger $logger) => $logger->alert($message, $context));
     }
 
     /**
@@ -211,24 +221,13 @@ class Log
      * Example: Application component unavailable, unexpected exception.
      *
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function critical(string $message, array $context = array()): void
+    public function critical(string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->critical($message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        $this->write(fn(Logger $logger) => $logger->critical($message, $context));
     }
 
     /**
@@ -236,24 +235,13 @@ class Log
      * be logged and monitored.
      *
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function error(string $message, array $context = array()): void
+    public function error(string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->error($message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        $this->write(fn(Logger $logger) => $logger->error($message, $context));
     }
 
     /**
@@ -263,48 +251,26 @@ class Log
      * that are not necessarily wrong.
      *
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function warning(string $message, array $context = array()): void
+    public function warning(string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->warning($message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        $this->write(fn(Logger $logger) => $logger->warning($message, $context));
     }
 
     /**
      * Normal but significant events.
      *
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function notice(string $message, array $context = array()): void
+    public function notice(string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->notice($message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        $this->write(fn(Logger $logger) => $logger->notice($message, $context));
     }
 
     /**
@@ -313,73 +279,43 @@ class Log
      * Example: User logs in, SQL logs.
      *
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function info(string $message, array $context = array()): void
+    public function info(string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->info($message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        $this->write(fn(Logger $logger) => $logger->info($message, $context));
     }
 
     /**
      * Detailed debug information.
      *
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function debug(string $message, array $context = array()): void
+    public function debug(string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->debug($message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        $this->write(fn(Logger $logger) => $logger->debug($message, $context));
     }
 
     /**
      * Logs with an arbitrary level.
      *
-     * @param mixed $level
+     * The level is validated by Monolog, which throws an exception if it is invalid.
+     *
+     * @param mixed $level (A Monolog, PSR-3 or RFC 5424 level)
      * @param string $message
-     * @param array $context
+     * @param array<mixed> $context
      *
      * @return void
      */
-
-    public function log(mixed $level, string $message, array $context = array()): void
+    public function log(mixed $level, string $message, array $context = []): void
     {
-
-        try {
-            $logger = $this->getChannel($this->getCurrentChannel());
-        } catch (ChannelNotFoundException) {
-            return;
-        }
-
-        $logger->log($level, $message, $context);
-
-        $this->setCurrentChannel($this->getDefaultChannel());
-
+        // @phpstan-ignore argument.type (Level is passed through to Monolog unchanged, which validates it)
+        $this->write(fn(Logger $logger) => $logger->log($level, $message, $context));
     }
 
 }

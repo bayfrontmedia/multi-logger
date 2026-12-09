@@ -12,6 +12,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Fixed` for any bug fixes.
 - `Security` in case of vulnerabilities
 
+## [1.3.0] - 2026.12.08
+
+### Added
+
+- Added PHPUnit tests, PHPStan analysis and a GitHub Actions workflow.
+- Tested up to PHP v8.5.
+
+### Changed
+
+- Updated minimum PHP version to `8.1`, which was already required by `monolog/monolog` v3.
+- Simplified logging methods and improved performance when checking if a channel exists.
+- Sorted `ChannelName` constants alphabetically.
+- Updated documentation.
+
+### Fixed
+
+- Fixed `isChannel`, `getChannel` and `channel` matching channel names which are only loosely equal,
+such as `1e2`, ` 100` or `100.0` for a channel named `100`, which caused a `TypeError` when the channel was used.
+For these names, `isChannel` now returns `false`, and `getChannel` and `channel` now throw a `ChannelNotFoundException`.
+Previously, `channel` accepted them, and the next logged event threw a `TypeError`.
+- Fixed the current channel not being reset to the default channel when a logger throws an exception.
+- Fixed `getChannels` returning numeric channel names as integers instead of strings.
+
 ## [1.2.0] - 2024.12.25
 
 ### Added
