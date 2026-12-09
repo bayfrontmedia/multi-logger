@@ -29,7 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Fixed `isChannel`, `getChannel` and `channel` matching channel names which are only loosely equal,
-such as `1e2` for a channel named `100`, which caused a `TypeError` when the channel was used.
+such as `1e2`, ` 100` or `100.0` for a channel named `100`, which caused a `TypeError` when the channel was used.
+For these names, `isChannel` now returns `false`, and `getChannel` and `channel` now throw a `ChannelNotFoundException`.
+Previously, `channel` accepted them, and the next logged event threw a `TypeError`.
 - Fixed the current channel not being reset to the default channel when a logger throws an exception.
 - Fixed `getChannels` returning numeric channel names as integers instead of strings.
 
