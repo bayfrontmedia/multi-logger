@@ -6,6 +6,7 @@ An easy-to-use library used to manage multiple [Monolog](https://github.com/Seld
 - [Author](#author)
 - [Requirements](#requirements)
 - [Installation](#installation)
+- [Tests](#tests)
 - [Usage](#usage)
 
 ## License
@@ -21,19 +22,27 @@ This project is open source and available under the [MIT License](LICENSE).
 
 ## Requirements
 
-* PHP `^8.0` (Tested up to `8.4`)
+- PHP `^8.1` (Tested up to `8.5`)
 
 ## Installation
 
-```
+```shell
 composer require bayfrontmedia/multi-logger
+```
+
+## Tests
+
+```shell
+composer install
+composer test
+composer analyse
 ```
 
 ## Usage
 
 **NOTE:** All exceptions thrown by Multi-Logger extend `Bayfront\MultiLogger\Exceptions\MultiLoggerException`, so you can choose to catch exceptions as narrowly or broadly as you like. 
 
-Multi-Logger exists in order manage multiple Monolog channels from a single class.
+Multi-Logger exists in order to manage multiple Monolog channels from a single class.
 
 In some cases, you may still need to interact with the `Monolog\Logger` object directly, and Multi-Logger allows you to do that via the [getChannel](#getchannel) method.
 
@@ -41,6 +50,8 @@ A `Logger` instance must be passed to the constructor, and will automatically be
 
 To aid in consistency when referencing log channels, the `Bayfront\MultiLogger\ChannelName` class contains constants with suggested channel names, including:
 
+- `ACTIVITY`
+- `API`
 - `APP`
 - `AUDIT`
 - `CLI`
@@ -65,6 +76,7 @@ To aid in consistency when referencing log channels, the `Bayfront\MultiLogger\C
 - `SECURITY`
 - `STAGING`
 - `STORAGE`
+- `SYSTEM`
 
 **Example:**
 
@@ -79,6 +91,9 @@ $app_channel->pushHandler(new FirePHPHandler());
 
 $log = new Log($app_channel);
 ```
+
+After each logged event, the current channel is reset to the default channel, even if a handler throws an exception.
+Using the `Logger` instance returned by [getChannel](#getchannel) to log events directly does not reset the current channel.
 
 ### Public methods
 
@@ -199,7 +214,7 @@ Does channel name exist?
 
 **Example:**
 
-```
+```php
 if ($log->isChannel(ChannelName::APP)) {
     // Do something
 }
@@ -227,13 +242,14 @@ Returns `Logger` instance for a given channel.
 
 **Example:**
 
-```
+```php
 try {
 
     $app_channel = $log->getChannel(ChannelName::APP);
 
 } catch (ChannelNotFoundException $e) {
-    die($e->getMessage());
+    // Handle the exception, such as by logging it to the default channel
+    $log->error($e->getMessage());
 }
 ```
 
@@ -243,7 +259,7 @@ try {
 
 **Description:**
 
-Set the channel name to be used for the next logged event.
+Set the current channel name to be used for the next logged event.
 
 By default, all logged events will be logged to the default channel used in the constructor.
 
@@ -261,13 +277,14 @@ By default, all logged events will be logged to the default channel used in the 
 
 **Example:**
 
-```
+```php
 try {
     
     $log->channel(ChannelName::AUDIT)->info('This is an informational log message.');
     
 } catch (ChannelNotFoundException $e) {
-    die($e->getMessage());
+    // Handle the exception, such as by logging it to the default channel
+    $log->error($e->getMessage());
 }
 ```
 
@@ -426,10 +443,14 @@ Logs with an arbitrary level.
 
 **Parameters:**
 
-- `$level` (mixed)
+- `$level` (mixed): A Monolog, PSR-3 or RFC 5424 level
 - `$message` (string)
 - `$context` (array)
 
 **Returns:**
 
 - (void)
+
+**Throws:**
+
+- `InvalidArgumentException` (thrown by Monolog if the level is invalid)
